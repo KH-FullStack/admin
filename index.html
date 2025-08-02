@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        box-sizing: border-box;
+      }
+      #trip_info {
+        margin: 20px;
+        padding: 5px;
+        width: 950px;
+        height: fit-content;
+        box-sizing: border-box;
+        font-family: Arial, sans-serif;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        /* background-color: rgba(239, 115, 14, 0.613); */
+        background-color: rgba(14, 164, 239, 0.613);
+      }
+      iframe {
+        width: 100%;
+        height: 1000px;
+      }
+      #map {
+        width: 100%;
+        height: 1000px;
+      }
+      button {
+        margin-left: 10px;
+        margin-right: 10px;
+        padding: 5px 10px;
+        font-size: 30px;
+        background-color: rgb(24, 83, 167);
+        color: white;
+      }
+      a {
+        text-decoration: none;
+        color: black;
+        font-size: 30px;
+      }
+      span,
+      strong {
+        font-size: 30px;
+      }
+    </style>
+
+    <script>
+      const document_events = ["DOMContentLoaded", "load", "beforeunload", "visibilitychange", "resize", "scroll", "focus", "blur", "change", "touchstart", "touchmove", "touchend", "touchcancel", "wheel"];
+      const window_events = ["load", "beforeunload", /*"unload",*/ "resize", "scroll", "focus", "blur"];
+      document_events.forEach((event) => {
+        document.addEventListener(event, () => {
+          initial_time();
+        });
+      });
+      window_events.forEach((event) => {
+        window.addEventListener(event, () => {
+          initial_time();
+        });
+      });
+
+      function initial_time() {
+        const lastUpdateCookie = document.cookie.split("; ").find((row) => row.startsWith("lastupdate="));
+        const lastUpdateLocalStorage = localStorage.getItem("lastupdate");
+        const lastUpdateSessionStorage = sessionStorage.getItem("lastupdate");
+        if (lastUpdateCookie === undefined || lastUpdateCookie === null || lastUpdateLocalStorage === undefined || lastUpdateLocalStorage === null || lastUpdateSessionStorage === undefined || lastUpdateSessionStorage === null) {
+          const now = Date.now();
+          const expiryDate = new Date();
+          expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+          document.cookie = `lastupdate=${now}; expires=${expiryDate.toUTCString()};path=/; Secure`;
+          localStorage.setItem("lastupdate", now);
+          sessionStorage.setItem("lastupdate", now);
+          get_data();
+        } else {
+          const value = lastUpdateCookie.split("=")[1] || lastUpdateLocalStorage || lastUpdateSessionStorage;
+          const now = Date.now();
+          if (now - value > 10 * 1000) {
+            const now = Date.now();
+            const expiryDate = new Date();
+            expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+            document.cookie = `lastupdate=${now}; expires=${expiryDate.toUTCString()};path=/; Secure`;
+            localStorage.setItem("lastupdate", now);
+            sessionStorage.setItem("lastupdate", now);
+            get_data();
+          }
+        }
+      }
+      function render(data) {
+        if (!data || data.length === 0) {
+          console.error("No data to render.");
+          return;
+        }
+        /*
+            {
+            "country_code": "CA",
+            "country_name": "Canada",
+            "city": "Edmonton",
+            "postal": "T6E",
+            "latitude": 53.4914,
+            "longitude": -113.4802,
+            "IPv4": "174.3.221.222",
+            "state": "Alberta",
+            "completed_trip": "trip_number_02",
+            "completed_trip_status": false,
+            "locationTimestamp": 1754086548584,
+            "id": "175406666442978zyhf6ez",
+            "createdAt": "2025-08-01T16:44:24.429Z",
+            "updatedAt": "2025-08-01T22:15:49.847Z"
+            }
+
+            */
+        data.forEach((item) => {
+          const completed_trip = item.completed_trip;
+          const completed_trip_status = item.completed_trip_status;
+          const tripElement = document.querySelector(`.${completed_trip}`);
+          if (tripElement && completed_trip_status === true) {
+            tripElement.style.backgroundColor = "rgb(47, 245, 8)"; // Green for completed
+          }
+        });
+      }
+
+      async function get_data() {
+        let final_data;
+        try {
+          const response = await axios.get("https://2ac34671-bf91-47a5-9703-1c23b2654fad-00-1eochx7c0qgxp.worf.replit.dev/api/data");
+          console.log("Data retrieved successfully:", response);
+          const data = response.data.data;
+          // find the objects that have completed_trip key
+          const completed_trips = data.filter((item) => item.completed_trip);
+          render(completed_trips);
+          // console.log("Completed trips:", completed_trips);
+        } catch (error) {
+          console.error("Error retrieving data:", error);
+        }
+        // if (final_data && final_data.completedTrips && final_data.incompleteTrips) {
+        //   final_data.completedTrips.forEach((trip) => {
+        //     const tripNumber = trip.completed_trip;
+        //     const tripElement = document.querySelector(`.${tripNumber}`);
+        //     if (tripElement) {
+        //       tripElement.style.backgroundColor = "rgb(47, 245, 8)"; // Green for completed
+        //     }
+        //   });
+        //   final_data.incompleteTrips.forEach((trip) => {
+        //     const tripNumber = trip.completed_trip;
+        //     const tripElement = document.querySelector(`.${tripNumber}`);
+        //     if (tripElement) {
+        //       tripElement.style.backgroundColor = "orange"; // Red for not completed
+        //     }
+        //   });
+        // } else {
+        //   console.error("No data found or data format is incorrect.");
+        // }
+      }
+
+      function update_trip_status() {
+        const storageData = get_storage();
+        if (!storageData || !storageData.cookies) {
+          console.error("No storage data found.");
+          return;
+        }
+        const cookies = storageData.cookies;
+        const localStorage = storageData.localStorage;
+        const sessionStorage = storageData.sessionStorage;
+
+        for (const tripNumber of Object.keys(cookies)) {
+          if (!tripNumber.startsWith("trip_number_")) {
+            continue; // Skip if not a trip number
+          }
+          const tripElement = document.querySelector(`.${tripNumber}`);
+          if (tripElement) {
+            if (cookies[tripNumber]) {
+              tripElement.style.backgroundColor = "rgb(47, 245, 8)"; // Green for completed
+            } else {
+              tripElement.style.backgroundColor = "orange"; // Red for not completed
+            }
+          }
+        }
+
+        for (const tripNumber of Object.keys(localStorage)) {
+          if (!tripNumber.startsWith("trip_number_")) {
+            continue; // Skip if not a trip number
+          }
+          const tripElement = document.querySelector(`.${tripNumber}`);
+          if (tripElement) {
+            if (localStorage[tripNumber]) {
+              tripElement.style.backgroundColor = "rgb(47, 245, 8)"; // Green for completed
+            } else {
+              tripElement.style.backgroundColor = "orange"; // Red for not completed
+            }
+          }
+        }
+
+        for (const tripNumber of Object.keys(sessionStorage)) {
+          if (!tripNumber.startsWith("trip_number_")) {
+            continue; // Skip if not a trip number
+          }
+          const tripElement = document.querySelector(`.${tripNumber}`);
+          if (tripElement) {
+            if (sessionStorage[tripNumber]) {
+              tripElement.style.backgroundColor = "rgb(47, 245, 8)"; // Green for completed
+            } else {
+              tripElement.style.backgroundColor = "orange"; // Red for not completed
+            }
+          }
+        }
+      }
+      // LOCATION OPS
+      function store_location_data(locationData) {
+        axios
+          .post("https://2ac34671-bf91-47a5-9703-1c23b2654fad-00-1eochx7c0qgxp.worf.replit.dev/api/data", locationData)
+          .then((response) => {
+            console.log("Location data stored successfully:", response.data);
+          })
+          .catch((error) => {
+            console.error("Error storing location data:", error);
+          });
+      }
+      function get_location(value) {
+        // if (navigator.geolocation) {
+        //   navigator.geolocation.getCurrentPosition(
+        //     (position) => {
+        //       const lat = position.coords.latitude;
+        //       const lon = position.coords.longitude;
+        //       console.log(`Latitude: ${lat}, Longitude: ${lon}`);
+        //     },
+        //     (error) => {
+        //       console.error("Error getting location:", error);
+        //     }
+        //   );
+        // } else {
+        //   console.error("Geolocation is not supported by this browser.");
+        // }
+
+        if (value === "" || value === undefined || value === null) {
+          axios
+            .get("https://geolocation-db.com/json/817f5e20-6e5c-11f0-8d97-d5f2d972a1f4")
+            .then((response) => {
+              const locationData = response.data;
+              const data = {
+                country_code: locationData.country_code,
+                country_name: locationData.country_name,
+                city: locationData.city,
+                postal: locationData.postal,
+                latitude: locationData.latitude,
+                longitude: locationData.longitude,
+                IPv4: locationData.IPv4,
+                state: locationData.state,
+                locationTimestamp: Date.now(),
+              };
+              store_location_data(data);
+            })
+            .catch((error) => {
+              console.error("Error getting location:", error);
+            });
+        }
+        if (value !== "" || value !== undefined || value !== null) {
+          axios
+            .get("https://geolocation-db.com/json/817f5e20-6e5c-11f0-8d97-d5f2d972a1f4")
+            .then((response) => {
+              const locationData = response.data;
+              const data = {
+                country_code: locationData.country_code,
+                country_name: locationData.country_name,
+                city: locationData.city,
+                postal: locationData.postal,
+                latitude: locationData.latitude,
+                longitude: locationData.longitude,
+                IPv4: locationData.IPv4,
+                state: locationData.state,
+                completed_trip: value,
+                locationTimestamp: Date.now(),
+              };
+              store_location_data(data);
+            })
+            .catch((error) => {
+              console.error("Error getting location:", error);
+            });
+        }
+      }
+      // Storage OPS
+      function set_storage(value) {
+        if (!value) {
+          console.error("Value must be defined!");
+          return;
+        }
+        const expiryDate = new Date();
+        expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+        document.cookie = `${value}=${value}; expires=${expiryDate.toUTCString()};path=/; Secure;`;
+        localStorage.setItem(value, value);
+        sessionStorage.setItem(value, value);
+        update_trip_status();
+        get_location(value);
+        setTimeout(() => {
+          location.reload();
+        }, 1000);
+      }
+      function delete_storage_item(value) {
+        if (!value) {
+          console.error("Value must be defined!");
+          return;
+        }
+        document.cookie = `${value}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; Secure`;
+        localStorage.removeItem(value);
+        sessionStorage.removeItem(value);
+        update_trip_status();
+        get_location(value);
+        setTimeout(() => {
+          location.reload();
+        }, 1000);
+      }
+      function get_storage() {
+        function getAllCookies() {
+          return document.cookie.split(";").reduce((cookies, cookie) => {
+            const [name, value] = cookie.trim().split("=");
+            cookies[name] = decodeURIComponent(value);
+            return cookies;
+          }, {});
+        }
+        function getAllLocalStorage() {
+          return { ...localStorage };
+        }
+        function getAllSessionStorage() {
+          return { ...sessionStorage };
+        }
+        const allCookies = getAllCookies();
+        const allLocalStorage = getAllLocalStorage();
+        const allSessionStorage = getAllSessionStorage();
+        return {
+          cookies: allCookies,
+          localStorage: allLocalStorage,
+          sessionStorage: allSessionStorage,
+        };
+      }
+
+      function completeMark(value) {
+        set_storage(value);
+      }
+      function uncompleteMark(value) {
+        delete_storage_item(value);
+      }
+      function viewCookies() {
+        const storageData = get_storage();
+        console.log("Cookies:", storageData);
+      }
+      // COPY
+      function copyToClipboard(text) {
+        const element = document.getElementsByClassName(text)[0];
+        const elementText = element.textContent || element.innerText;
+        navigator.clipboard
+          .writeText(elementText)
+          .then(() => {
+            alert("Copied to clipboard: " + elementText);
+          })
+          .catch((err) => {
+            console.error("Failed to copy text: ", err);
+          });
+      }
+    </script>
+  </head>
+
+  <body>
+    <!-- Auth Form -->
+    <form id="auth-form">
+      <input type="text" id="username" placeholder="Username" required />
+      <button type="submit">Login</button>
+    </form>
+    <div id="content">
+      <!---------------------------- 00 --------------------------------->
+      <div id="trip_info">
+        <div>
+          <strong>Check Points</strong>
+        </div>
+        <br />
+        <div id="map"></div>
+      </div>
+      <br />
+      <!---------------------------- 01 --------------------------------->
+      <div id="trip_info" class="trip_number_01">
+        <div>
+          <strong>Trip 01</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip01">Home (1850 Victoria Park Ave)</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip01">Esso, 1 ON-529, Britt, ON P0G 1A0</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1451043.1448941382!2d-81.11973416857428!3d44.73861636507041!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x89d4cdf3718fc307%3A0x46da18100292aa95!2sGreenbriar%20North%2C%201850%20Victoria%20Park%20Ave%2C%20North%20York%2C%20ON%20M1R%201T1!3m2!1d43.741113999999996!2d-79.3106294!4m5!1s0x4d2c03c71fcf04f5%3A0x9a2c187572cfefd9!2sEsso%2C%201%20ON-529%2C%20Britt%2C%20ON%20P0G%201A0!3m2!1d45.7704515!2d-80.4971735!5e0!3m2!1sen!2sca!4v1754033939972!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 02 --------------------------------->
+      <div id="trip_info" class="trip_number_02">
+        <div>
+          <strong>Trip 02</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip02">Esso, 1 ON-529, Britt, ON P0G 1A0</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip02">442 Bruce St, Sault Ste. Marie, ON P6B 1R4</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1414949.4143642795!2d-83.72733391283016!3d46.15924684123458!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d2c03c71fcf04f5%3A0x9a2c187572cfefd9!2sEsso%2C%201%20ON-529%2C%20Britt%2C%20ON%20P0G%201A0!3m2!1d45.7704515!2d-80.4971735!4m5!1s0x4d3638301d7c2561%3A0x29641ad838e01b6c!2s442%20Bruce%20St%2C%20Sault%20Ste.%20Marie%2C%20ON%20P6B%201R4!3m2!1d46.520116699999996!2d-84.3200974!5e0!3m2!1sen!2sca!4v1754034083870!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 03 --------------------------------->
+      <div id="trip_info" class="trip_number_03">
+        <div>
+          <strong>Trip 03</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip03">442 Bruce St, Sault Ste. Marie, ON P6B 1R4</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip03">95 Mission Rd, Wawa, ON P0S 1K0</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d693310.7723554475!2d-85.25720536786503!3d47.25090829443167!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d3638301d7c2561%3A0x29641ad838e01b6c!2s442%20Bruce%20St%2C%20Sault%20Ste.%20Marie%2C%20ON%20P6B%201R4!3m2!1d46.520116699999996!2d-84.3200974!4m5!1s0x4d470a5f8bfa7cc5%3A0x1aa015f981d9ae89!2s95%20Mission%20Rd%2C%20Wawa%2C%20ON%20P0S%201K0!3m2!1d47.9833164!2d-84.7797621!5e0!3m2!1sen!2sca!4v1754034156020!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 04 --------------------------------->
+      <div id="trip_info" class="trip_number_04">
+        <div>
+          <strong>Trip 04</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip04">95 Mission Rd, Wawa, ON P0S 1K0</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip04">217 ON-17, White River, ON P0M 3G0</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d339846.15342385037!2d-85.35944603488186!3d48.28269099314736!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d470a5f8bfa7cc5%3A0x1aa015f981d9ae89!2s95%20Mission%20Rd%2C%20Wawa%2C%20ON%20P0S%201K0!3m2!1d47.9833164!2d-84.7797621!4m5!1s0x4d46cb6292f0215d%3A0xc5ffd9769efb70ee!2s217%20ON-17%2C%20White%20River%2C%20ON%20P0M%203G0!3m2!1d48.5942593!2d-85.2798677!5e0!3m2!1sen!2sca!4v1754034245084!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 05 --------------------------------->
+      <div id="trip_info" class="trip_number_05">
+        <div>
+          <strong>Trip 05</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip05">217 ON-17, White River, ON P0M 3G0</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip05">3 Simcoe Plaza, Terrace Bay, ON P0T 2W0</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d673789.9995939935!2d-86.85042022463007!3d48.72474097504279!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d46cb6292f0215d%3A0xc5ffd9769efb70ee!2s217%20ON-17%2C%20White%20River%2C%20ON%20P0M%203G0!3m2!1d48.5942593!2d-85.2798677!4m5!1s0x4d4353e0c8081d47%3A0xeebaef15e861a2af!2s3%20Simcoe%20Plaza%2C%20Terrace%20Bay%2C%20ON%20P0T%202W0!3m2!1d48.7820026!2d-87.10269579999999!5e0!3m2!1sen!2sca!4v1754034331352!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 06 --------------------------------->
+      <div id="trip_info" class="trip_number_06">
+        <div>
+          <strong>Trip 06</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip06">3 Simcoe Plaza, Terrace Bay, ON P0T 2W0</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip06">2240 Sleeping Giant Pkwy, Thunder Bay, ON P7A 0E7</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d673766.4156603073!2d-88.82376851812525!3d48.72650125847099!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d4353e0c8081d47%3A0xeebaef15e861a2af!2s3%20Simcoe%20Plaza%2C%20Terrace%20Bay%2C%20ON%20P0T%202W0!3m2!1d48.7820026!2d-87.10269579999999!4m5!1s0x4d59223444f62f31%3A0x1001c23045926e11!2s2240%20Sleeping%20Giant%20Pkwy%2C%20Thunder%20Bay%2C%20ON%20P7A%200E7!3m2!1d48.4329665!2d-89.2181853!5e0!3m2!1sen!2sca!4v1754034399014!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 07 --------------------------------->
+      <div id="trip_info" class="trip_number_07">
+        <div>
+          <strong>Trip 07</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip07">2240 Sleeping Giant Pkwy, Thunder Bay, ON P7A 0E7</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip07">311 Main St, Ignace, ON P0T 1T0</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d671125.5657585612!2d-91.09809658990851!3d48.92331294502073!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x4d59223444f62f31%3A0x1001c23045926e11!2s2240%20Sleeping%20Giant%20Pkwy%2C%20Thunder%20Bay%2C%20ON%20P7A%200E7!3m2!1d48.4329665!2d-89.2181853!4m5!1s0x52a233c0fd45ef1b%3A0x369e41d1633209c3!2s311%20Main%20St%2C%20Ignace%2C%20ON%20P0T%201T0!3m2!1d49.4169354!2d-91.6595219!5e0!3m2!1sen!2sca!4v1754034642053!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 08 --------------------------------->
+      <div id="trip_info" class="trip_number_08">
+        <div>
+          <strong>Trip 08</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip08">311 Main St, Ignace, ON P0T 1T0</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip08">405 2nd St S, Kenora, ON P9N 1G7</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d661473.545142955!2d-93.7325423812692!3d49.63769671805001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x52a233c0fd45ef1b%3A0x369e41d1633209c3!2s311%20Main%20St%2C%20Ignace%2C%20ON%20P0T%201T0!3m2!1d49.4169354!2d-91.6595219!4m5!1s0x52be0881048638f7%3A0xbc01e93c1baad08!2s405%202nd%20St%20S%2C%20Kenora%2C%20ON%20P9N%201G7!3m2!1d49.7650194!2d-94.4868929!5e0!3m2!1sen!2sca!4v1754034722451!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 09 --------------------------------->
+      <div id="trip_info" class="trip_number_09">
+        <div>
+          <strong>Trip 09</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip09">405 2nd St S, Kenora, ON P9N 1G7</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip09">323 Saskatchewan Ave W, Portage la Prairie, MB R1N 0L6</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1318533.2583785714!2d-97.70527130024205!3d49.79997437764749!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x52be0881048638f7%3A0xbc01e93c1baad08!2s405%202nd%20St%20S%2C%20Kenora%2C%20ON%20P9N%201G7!3m2!1d49.7650194!2d-94.4868929!4m5!1s0x52e9c60b20755be7%3A0xc1ba13d65aa58376!2s323%20Saskatchewan%20Ave%20W%2C%20Portage%20la%20Prairie%2C%20MB%20R1N%200L6!3m2!1d49.972512599999995!2d-98.28475739999999!5e0!3m2!1sen!2sca!4v1754034808032!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 10 --------------------------------->
+      <div id="trip_info" class="trip_number_10">
+        <div>
+          <strong>Trip 10</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip10">323 Saskatchewan Ave W, Portage la Prairie, MB R1N 0L6</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip10">63 Seventh Ave N, Yorkton, SK S3N 0C9</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1297342.4206282778!2d-101.68345882076962!3d50.573745400195236!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x52e9c60b20755be7%3A0xc1ba13d65aa58376!2s323%20Saskatchewan%20Ave%20W%2C%20Portage%20la%20Prairie%2C%20MB%20R1N%200L6!3m2!1d49.972512599999995!2d-98.28475739999999!4m5!1s0x52e3adc11e022613%3A0x218ad938e1a844d6!2s63%20Seventh%20Ave%20N%2C%20Yorkton%2C%20SK%20S3N%200C9!3m2!1d51.2127135!2d-102.45341599999999!5e0!3m2!1sen!2sca!4v1754034892118!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 11 --------------------------------->
+      <div id="trip_info" class="trip_number_11">
+        <div>
+          <strong>Trip 11</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip11">63 Seventh Ave N, Yorkton, SK S3N 0C9</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip11">1802 Idylwyld Dr N, Saskatoon, SK S7L 1B5</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1266681.0451088136!2d-105.88064905201821!3d51.67839169429902!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x52e3adc11e022613%3A0x218ad938e1a844d6!2s63%20Seventh%20Ave%20N%2C%20Yorkton%2C%20SK%20S3N%200C9!3m2!1d51.2127135!2d-102.45341599999999!4m5!1s0x5304f6fa82a2c95f%3A0x65f5328a371ca303!2sat%20expressMart%2C%201802%20Idylwyld%20Dr%20N%2C%20Saskatoon%2C%20SK%20S7L%201B5!3m2!1d52.1536292!2d-106.66922799999999!5e0!3m2!1sen!2sca!4v1754034961136!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 12 --------------------------------->
+      <div id="trip_info" class="trip_number_12">
+        <div>
+          <strong>Trip 12</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip12">1802 Idylwyld Dr N, Saskatoon, SK S7L 1B5</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip12">792 105 St, North Battleford, SK S9A 1R8</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d622887.5406004316!2d-107.73597072850033!3d52.4219990217818!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x5304f6fa82a2c95f%3A0x65f5328a371ca303!2sat%20expressMart%2C%201802%20Idylwyld%20Dr%20N%2C%20Saskatoon%2C%20SK%20S7L%201B5!3m2!1d52.1536292!2d-106.66922799999999!4m5!1s0x530604373ab5748f%3A0xe51c71b3e0d6744b!2s792%20105%20St%2C%20North%20Battleford%2C%20SK%20S9A%201R8!3m2!1d52.7685162!2d-108.29149319999999!5e0!3m2!1sen!2sca!4v1754035032686!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <!---------------------------- 13 --------------------------------->
+      <div id="trip_info" class="trip_number_13">
+        <div>
+          <strong>Trip 13</strong>
+        </div>
+        <br />
+        <div><strong>FROM: </strong><span class="fromtrip13">792 105 St, North Battleford, SK S9A 1R8</span></div>
+        <br />
+        <div><strong>TO: </strong><span class="totrip13">8725 96 Ave NW, Edmonton, AB T6C 2B1</span></div>
+        <br />
+        <iframe src="https://www.google.com/maps/embed?pb=!1m28!1m12!1m3!1d1232415.7826562573!2d-112.19566067170985!3d52.89330553504411!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m13!3e0!4m5!1s0x530604373ab5748f%3A0xe51c71b3e0d6744b!2s792%20105%20St%2C%20North%20Battleford%2C%20SK%20S9A%201R8!3m2!1d52.7685162!2d-108.29149319999999!4m5!1s0x53a022619e283bf1%3A0x43c4cb14c92e6c66!2s8725%2096%20Ave%20NW%2C%20Edmonton%2C%20AB%20T6C%202B1!3m2!1d53.5336539!2d-113.4620717!5e0!3m2!1sen!2sca!4v1754035089935!5m2!1sen!2sca" width="800" height="600" style="border: 0" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <br />
+      <br />
+      <br />
+      <br />
+    </div>
+
+    <script type="module">
+      async function fetch_locations() {
+        let final_data;
+        try {
+          const response = await axios.get("https://2ac34671-bf91-47a5-9703-1c23b2654fad-00-1eochx7c0qgxp.worf.replit.dev/api/data");
+          const data = response.data.data;
+          return data.map((item) => {
+            if (item.city !== "" && item.city !== null && item.city !== undefined) {
+              return {
+                name: item.city,
+                coords: [item.longitude, item.latitude],
+                IPv4: item.IPv4,
+                locationTimestamp: item.locationTimestamp,
+              };
+            }
+            console.warn("Incomplete data for item:", item);
+          });
+        } catch (error) {
+          console.error("Error retrieving data:", error);
+        }
+      }
+      const values = await fetch_locations();
+      var locations = values;
+      if (!locations || locations.length === 0) {
+        console.error("No valid locations found.");
+        locations = [{ name: "Toronto", coords: [-79.3832, 43.6532] }]; // Default location if none found
+      }
+      const map = L.map("map").setView([-79.3832, 43.6532], 2);
+
+      // Add OpenStreetMap tiles
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+      locations.forEach((loc) => {
+        if (!loc || !loc.coords || loc.coords.length < 2) {
+          console.warn("Invalid location data:", loc);
+          return; // Skip invalid locations
+        }
+        const [lon, lat] = loc.coords;
+        L.marker([lat, lon])
+          .addTo(map)
+          // .bindPopup(loc.name);
+          .bindTooltip(loc.name, {
+            permanent: false,
+            direction: "top",
+            offset: [0, -10],
+            opacity: 0.9,
+          });
+      });
+    </script>
+
+    <script>
+      const authForm = document.getElementById("auth-form");
+      const content = document.getElementById("content");
+
+      // Check session on load
+      checkAuth();
+
+      // Login form submission
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = document.getElementById("username").value;
+        const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+        const body = `username=${encodeURIComponent(username)}`;
+        const response = await axios.post("https://2ac34671-bf91-47a5-9703-1c23b2654fad-00-1eochx7c0qgxp.worf.replit.dev/api/login", body, { headers });
+        const result = response.data;
+        if (result.success) {
+          checkAuth(); // Show protected content
+        } else {
+          alert("Login failed!");
+        }
+      });
+
+      // Check auth status
+      async function checkAuth() {
+        const response = await fetch("https://2ac34671-bf91-47a5-9703-1c23b2654fad-00-1eochx7c0qgxp.worf.replit.dev/api/protected", {
+          method: "GET",
+        });
+        console.log("Auth check response:", response);
+        if (response.ok) {
+          authForm.style.display = "none";
+          content.style.display = "block";
+        } else {
+          authForm.style.display = "block";
+          content.style.display = "none";
+        }
+      }
+    </script>
+  </body>
+</html>
